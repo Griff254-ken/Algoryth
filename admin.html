@@ -19,56 +19,28 @@
 </script>
 
 <style>
-/* ==========================================================================
-   Design tokens — Algoryth (matched to home + chat)
-   ========================================================================== */
+/* Design tokens: Algoryth, light and dark */
 :root {
-  --ink: #000000;
-  --ink-2: #0d0f14;
-  --accent: #2f7bff;
-  --accent-600: #1e63d6;
-  --accent-700: #1850b3;
-  --accent-soft: #0a2a66;
-  --ok: #2fbf71;
-  --danger: #ff5a5a;
-  --read: #5b9dff;
-  --note-bg: #332c10;
-  --note-border: #5d4f16;
-  --note-text: #f3e29a;
-
-  --bg: #000000;
-  --surface: #0d0f14;
-  --surface-2: #141820;
-  --surface-3: #1a1f28;
-  --text: #ffffff;
-  --text-muted: #b6bcc8;
-  --border: #1d2430;
-  --border-light: #202838;
-  --bubble-in: #141820;
-  --bubble-in-text: #ffffff;
-  --bubble-out: #2f7bff;
-  --bubble-out-text: #ffffff;
-  --shadow: 0 24px 60px -20px rgba(0,0,0,.85), 0 8px 20px -8px rgba(0,0,0,.6);
-  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ink-2: #0b0e14; --accent: #2563eb; --accent-600: #1d4ed8; --accent-text: #1d4ed8; --accent-soft: #e8f0ff;
+  --ok: #16a565; --danger: #dc3545; --read: #2563eb;
+  --note-bg: #fff8e1; --note-border: #ecd48a; --note-text: #6b5300; --note-field: #fffdf5;
+  --bg: #eef1f6; --surface: #ffffff; --surface-2: #f6f8fb; --surface-3: #edf0f5; --canvas: #f5f7fa;
+  --text: #121826; --text-muted: #5b6577; --border: #e3e7ee; --border-light: #e3e7ee;
+  --bubble-in: #ffffff; --bubble-in-text: #121826; --bubble-out: #2563eb; --bubble-out-text: #ffffff;
+  --shadow: 0 24px 60px -24px rgba(15,23,42,.28), 0 8px 20px -12px rgba(15,23,42,.18);
+  --shadow-sm: 0 1px 2px rgba(15,23,42,.07), 0 1px 3px rgba(15,23,42,.05);
+  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #000000;
-  --surface: #0d0f14;
-  --surface-2: #141820;
-  --surface-3: #1a1f28;
-  --text: #ffffff;
-  --text-muted: #b6bcc8;
-  --border: #1d2430;
-  --border-light: #202838;
-  --bubble-in: #141820;
-  --bubble-in-text: #ffffff;
-  --bubble-out: #2f7bff;
-  --bubble-out-text: #ffffff;
-  --accent-soft: #0a2a66;
-  --note-bg: #332c10;
-  --note-border: #5d4f16;
-  --note-text: #f3e29a;
-  --shadow: 0 24px 60px -20px rgba(0,0,0,.85), 0 8px 20px -8px rgba(0,0,0,.6);
+  --accent: #3b82f6; --accent-600: #2563eb; --accent-text: #9cc2ff; --accent-soft: #162a4d;
+  --ok: #34c77b; --danger: #f26470; --read: #7fb0ff;
+  --note-bg: #2a2410; --note-border: #5a4c18; --note-text: #f1dd94; --note-field: #221d0d;
+  --bg: #07090d; --surface: #10141c; --surface-2: #161b25; --surface-3: #1d2330; --canvas: #0b0e14;
+  --text: #eef1f7; --text-muted: #9aa5b8; --border: #232a38; --border-light: #283041;
+  --bubble-in: #1a202c; --bubble-in-text: #eef1f7; --bubble-out: #2f6fe4;
+  --shadow: 0 24px 60px -20px rgba(0,0,0,.85); --shadow-sm: 0 1px 3px rgba(0,0,0,.45);
+  color-scheme: dark;
 }
 
 *,*::before,*::after { box-sizing: border-box; }
@@ -330,27 +302,85 @@ dialog.lightbox img { max-width: 100%; max-height: 86vh; display: block; border-
 .drop { position: absolute; inset: 0; z-index: 10; background: rgba(47,123,255,.16); border: 3px dashed var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #9fc3ff; pointer-events: none; }
 .scrim { display: none; }
 
+/* ---------- Refinements ---------- */
+a, .chip.accent, .tag, .demo-hint, .drop, .s-prev.typing, .chat-head .sub .typ, .tab[aria-selected="true"] .n { color: var(--accent-text); }
+.row.out .bubble a { color: #fff; }
+.btn:hover:not(:disabled), .send:hover:not(:disabled) { background: var(--accent-600); }
+.btn.ghost:hover:not(:disabled) { background: var(--surface-2); }
+.btn.danger:hover:not(:disabled) { background: var(--danger); filter: brightness(.93); }
+.app { grid-template-rows: 64px minmax(0, 1fr); }
+.topbar { padding: 0 18px; gap: 8px; }
+.stat { border: 1px solid rgba(255,255,255,.07); }
+.workspace { grid-template-columns: 360px minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); }
+.workspace.no-info { grid-template-columns: 360px minmax(0, 1fr); }
+.workspace.no-info .col.info { display: none; }
+.list-head { padding: 16px 16px 12px; gap: 12px; }
+.tab { padding: 7px 6px; white-space: nowrap; }
+.tab[aria-selected="true"] { box-shadow: var(--shadow-sm); }
+.sessions { padding: 8px; overflow-x: hidden; }
+.sessions li { min-width: 0; margin-bottom: 2px; }
+.s-item { padding: 12px; gap: 12px; border: 1px solid transparent; overflow: hidden; }
+.s-item .body { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.s-item[aria-current="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.s-item .chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.s-item .chip.accent { flex: none; }
+.avatar { border: 0; }
+.chat-head { min-height: 69px; padding: 12px 18px; background: var(--surface); }
+.chat-head .t #chChips { flex: none; }
+.messages { background: var(--canvas); padding: 22px clamp(16px, 4vw, 44px); gap: 3px; }
+.messages > * { flex-shrink: 0; }
+.day { background: var(--surface); }
+.row.in .bubble { box-shadow: var(--shadow-sm); }
+.bubble { padding: 10px 15px; line-height: 1.5; }
+.note { align-self: flex-end; width: min(76%, 560px); border-style: solid; }
+.composer { padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
+.compose-row { align-items: flex-end; }
+.compose-row .icon-btn, .send, .input-wrap textarea { height: auto; min-height: 46px; }
+.compose-row .icon-btn { width: 40px; height: 46px; }
+.send { height: 46px; width: 46px; }
+.composer.note-mode textarea { background: var(--note-field); color: var(--note-text); }
+.composer.note-mode .mode { background: var(--surface-3); }
+.info-scroll { display: flex; flex-direction: column; gap: 14px; background: var(--canvas); }
+.info-scroll > * { flex: none; }
+.card { box-shadow: var(--shadow-sm); }
+.card h4 { background: var(--surface); }
+.cust { padding: 18px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+.cust h3, .cust .sub { overflow-wrap: anywhere; }
+.kv { margin: 0; gap: 9px 10px; }
+.login-art { background: radial-gradient(700px 500px at 0% 0%, rgba(59,130,246,.35), transparent 65%), #07090d; }
+.login-form { padding: 32px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); width: min(420px, 100%); }
+.login { background: var(--canvas); }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1260px) {
-  .workspace { grid-template-columns: 330px minmax(0, 1fr); }
-  .col.info { position: fixed; top: 58px; right: 0; bottom: 0; width: min(340px, 92vw); z-index: 40; box-shadow: var(--shadow); transform: translateX(105%); transition: transform .22s ease; }
-  .col.info.open { transform: none; }
-  .scrim { position: fixed; inset: 58px 0 0 0; background: rgba(0,0,0,.5); z-index: 35; }
+  .workspace, .workspace.no-info { grid-template-columns: 330px minmax(0, 1fr); }
+  .col.info, .workspace.no-info .col.info { display: flex; position: fixed; top: 64px; right: 0; bottom: 0; width: min(340px, 92vw); z-index: 40; transform: translateX(105%); visibility: hidden; transition: transform .22s ease, visibility .22s; }
+  .col.info.open, .workspace.no-info .col.info.open { transform: none; visibility: visible; box-shadow: var(--shadow); }
+  .scrim { position: fixed; inset: 64px 0 0 0; background: rgba(5,8,14,.5); z-index: 35; }
   .scrim.show { display: block; }
   .info-close { display: grid; }
   .top-stats .stat.hide-md { display: none; }
 }
+@media (max-width: 1040px) { .top-stats, .conn span, .me .nm { display: none; } }
 @media (max-width: 860px) {
-  .workspace { grid-template-columns: 1fr; }
+  .workspace, .workspace.no-info { grid-template-columns: minmax(0, 1fr); }
   .col.list, .col.chat { grid-area: 1 / 1; }
   .app[data-pane="list"] .col.chat { display: none; }
   .app[data-pane="chat"] .col.list { display: none; }
   .back { display: grid; }
-  .top-stats, .conn span, .me .nm, .topbar .logo-text { display: none; }
-  .row { max-width: 88%; }
-  .login { grid-template-columns: 1fr; }
+  .topbar { padding: 0 10px; gap: 4px; }
+  .topbar .logo-text, #helpBtn, .hint { display: none; }
+  .avail { padding: 8px; } .avail span { display: none; }
+  .chat-head { padding: 10px; gap: 8px; }
+  .chat-head #chChips, #assignBtn, #flagBtn { display: none; }
+  .row, .note { max-width: 90%; width: auto; }
+  .login { grid-template-columns: minmax(0, 1fr); }
   .login-art { display: none; }
-  .jump { bottom: 160px; }
+  .login-form-wrap { padding: 16px; }
+  .login-form { padding: 24px 20px; }
+  .jump { bottom: 130px; }
+  .input-wrap textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conn:not(.bad):not(.wait) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
 </style>
@@ -359,6 +389,7 @@ dialog.lightbox img { max-width: 100%; max-height: 86vh; display: block; border-
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></symbol>
     <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
@@ -440,7 +471,7 @@ dialog.lightbox img { max-width: 100%; max-height: 86vh; display: block; border-
     <div class="conn wait" id="conn" role="status"><i></i><span>Connecting…</span></div>
     <button class="avail" id="availBtn" type="button" aria-pressed="true" title="Toggle availability"><i></i><span>Available</span></button>
     <button class="icon-btn" id="notifBtn" type="button" aria-label="Desktop notifications" title="Desktop notifications"><svg class="i"><use href="#i-bell"/></svg></button>
-    <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="Notification sound" title="Notification sound"><svg class="i"><use href="#i-zap"/></svg></button>
+    <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="Notification sound" title="Notification sound"><svg class="i"><use href="#i-volume"/></svg></button>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle theme" title="Toggle theme"><svg class="i"><use href="#i-moon"/></svg></button>
     <button class="icon-btn" id="helpBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg class="i"><use href="#i-keyboard"/></svg></button>
     <div class="me">
@@ -1143,9 +1174,9 @@ async function loadSessions(more) {
 function tUpsert(t, m) {
   const i = t.messages.findIndex(x => (m.id != null && x.id === m.id) || (m.clientId && x.clientId === m.clientId));
   if (i >= 0) {
-    const keepFiles = t.messages[i];
-    t.messages[i] = Object.assign({}, keepFiles, m);
-    delete t.messages[i]._files; delete t.messages[i]._uploaded;
+    const cur = t.messages[i], prev = cur.status, rank = { sent: 1, delivered: 2, read: 3 };
+    Object.assign(cur, m);
+    if ((rank[prev] || 0) > (rank[cur.status] || 0)) cur.status = prev;
     return false;
   }
   t.messages.push(m); return true;
@@ -1155,6 +1186,7 @@ const tSort = t => t.messages.sort((a, b) => new Date(a.createdAt) - new Date(b.
 
 async function openSession(id, opts = {}) {
   const s = S.sessions.get(id); if (!s) return;
+  stopTyping();
   S.activeId = id;
   S.pending = []; renderPending();
   el.input.value = ''; autosize(); updateSendState(); hideCanned();
@@ -1255,18 +1287,23 @@ function tickEl(m) {
   return w;
 }
 async function deliver(sid, m) {
-  const s = S.sessions.get(sid); if (!s) return;
-  if (!m.clientId) m.clientId = uid();
-  m.status = 'sending'; renderThread();
+  const s = S.sessions.get(sid); if (!s || m.status === 'sending' && m._busy) return;
+  const refresh = () => { if (sid === S.activeId) renderThread(true); };
+  m._busy = true; m.status = 'sending'; refresh();
   try {
-    const r = await Api.send(sid, { clientId: m.clientId, text: m.text || '', attachments: m.attachments || [], internal: !!m.internal });
-    Object.assign(m, r.message, { clientId: m.clientId });
-    m._uploaded = true;
-    renderThread();
-    renderList();
+    const files = m._files || [];
+    const uploaded = m._uploaded || (m._uploaded = []);
+    for (let i = uploaded.length; i < files.length; i++) uploaded.push((await Api.upload(sid, files[i])).attachment);
+    const r = await Api.send(sid, { clientId: m.clientId, text: m.text || '', attachments: uploaded, internal: !!m.internal });
+    // lastId is not advanced here: an unseen customer message may have a lower id.
+    tUpsert(thread(sid), Object.assign({}, r.message, { clientId: m.clientId }));
+    delete m._files; delete m._uploaded; m._busy = false;
+    s.lastMessage = { text: m.text, sender: 'admin', internal: !!m.internal, hasAttachment: !!(m.attachments && m.attachments.length), createdAt: m.createdAt };
+    s.updatedAt = m.createdAt;
+    refresh(); renderList();
   } catch (e) {
-    m.status = 'failed'; renderThread();
-    toast('Could not send message: ' + (e.message || 'Network error'), true);
+    m._busy = false; m.status = 'failed'; refresh();
+    toast('Message failed to send. ' + (e.message || ''), true, { label: 'Retry', fn: () => deliver(sid, m) });
   }
 }
 function attNode(a) {
@@ -1583,12 +1620,19 @@ function addFiles(files) {
   }
   renderPending(); updateSendState();
 }
-let typingOn = false, typingIdle;
+let typingOn = false, typingIdle, typingSid = null, typingAt = 0;
 function startTyping() {
-  if (!S.activeId) return;
-  if (!typingOn) { typingOn = true; Api.typing(S.activeId, true); }
+  const s = active();
+  if (!s || s.status === 'closed' || S.mode === 'note' || !el.input.value.trim()) return stopTyping();
+  if (typingOn && typingSid !== s.id) stopTyping();
+  if (!typingOn || Date.now() - typingAt >= 2000) { typingOn = true; typingSid = s.id; typingAt = Date.now(); Api.typing(s.id, true); }
   clearTimeout(typingIdle);
-  typingIdle = setTimeout(() => { if (typingOn && S.activeId) { typingOn = false; Api.typing(S.activeId, false); } }, CONFIG.TYPING_IDLE_MS);
+  typingIdle = setTimeout(stopTyping, CONFIG.TYPING_IDLE_MS);
+}
+function stopTyping() {
+  clearTimeout(typingIdle);
+  if (typingOn && typingSid && Api.token) Api.typing(typingSid, false);
+  typingOn = false; typingSid = null;
 }
 function fillCanned(text) {
   const s = active(); if (!s) return text;
@@ -1610,31 +1654,13 @@ async function sendMessage() {
     attachments: files.map(f => ({ name: f.name, size: f.size, type: f.type, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : '' })),
     createdAt: nowISO(), status: 'sending'
   };
+  optimistic._files = files;
   const t = thread(s.id);
   t.messages.push(optimistic); tSort(t);
   el.input.value = ''; S.pending = [];
   renderPending(); autosize(); updateSendState(); hideCanned();
-  if (typingOn) { typingOn = false; Api.typing(s.id, false); }
-  renderThread(true);
-  try {
-    const uploaded = [];
-    for (const f of files) { const r = await Api.upload(s.id, f); uploaded.push(r.attachment); }
-    const r = await Api.send(s.id, { clientId, text, attachments: uploaded, internal });
-    const saved = r.message || {};
-    Object.assign(optimistic, saved, {
-      clientId, internal,
-      status: saved.status || 'sent',
-      attachments: uploaded.length ? uploaded : (saved.attachments || optimistic.attachments)
-    });
-    tSetLast(t, optimistic.id);
-    s.lastMessage = { text: optimistic.text, sender: 'admin', internal, hasAttachment: !!(optimistic.attachments && optimistic.attachments.length), createdAt: optimistic.createdAt };
-    s.updatedAt = optimistic.createdAt;
-    renderThread(true); renderList(); renderInfo();
-  } catch (e) {
-    optimistic.status = 'failed';
-    renderThread(true);
-    toast('Message failed to send. ' + (e.message || ''), true, { label: 'Retry', fn: () => deliver(s.id, optimistic) });
-  }
+  stopTyping();
+  await deliver(s.id, optimistic);
 }
 
 /* ------------------------------ Canned replies ------------------------------ */
@@ -1659,7 +1685,7 @@ function openInfoDrawer() { el.infoCol.classList.add('open'); el.scrim.classList
 function closeInfoDrawer() { el.infoCol.classList.remove('open'); el.scrim.classList.remove('show'); }
 $('#infoBtn').addEventListener('click', () => {
   if (window.innerWidth <= 1260) { el.infoCol.classList.contains('open') ? closeInfoDrawer() : openInfoDrawer(); }
-  else el.infoCol.classList.toggle('open');
+  else $('.workspace').classList.toggle('no-info');
 });
 $('#infoClose').addEventListener('click', closeInfoDrawer);
 el.scrim.addEventListener('click', closeInfoDrawer);
@@ -1966,7 +1992,7 @@ el.input.addEventListener('keydown', (e) => {
 });
 el.composer.addEventListener('submit', (e) => { e.preventDefault(); sendMessage(); });
 $('#modeReply').addEventListener('click', () => { S.mode = 'reply'; renderComposerState(); el.input.focus(); });
-$('#modeNote').addEventListener('click', () => { S.mode = 'note'; renderComposerState(); el.input.focus(); });
+$('#modeNote').addEventListener('click', () => { stopTyping(); S.mode = 'note'; renderComposerState(); el.input.focus(); });
 
 $('#attachBtn').addEventListener('click', () => $('#fileInput').click());
 $('#fileInput').addEventListener('change', () => {
@@ -2020,6 +2046,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.altKey && e.key.toLowerCase() === 'n') {
     e.preventDefault();
+    stopTyping();
     S.mode = S.mode === 'note' ? 'reply' : 'note';
     renderComposerState();
     if (S.mode === 'note') el.input.focus();
