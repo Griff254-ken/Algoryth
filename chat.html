@@ -425,7 +425,7 @@ dialog.lightbox img { max-width: 100%; max-height: 86vh; display: block; border-
         <div class="pending" id="pending" hidden></div>
         <div class="compose-row">
           <button class="icon-btn attach" id="attachBtn" type="button" aria-label="Attach a file" title="Attach a file"><svg class="i"><use href="#i-clip"/></svg></button>
-          <input type="file" id="fileInput" multiple hidden>
+          <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.txt" multiple hidden>
           <div class="input-wrap">
             <label for="msgInput" class="sr-only">Type your message</label>
             <textarea id="msgInput" rows="1" placeholder="Type your message…" maxlength="2000" enterkeyhint="send"></textarea>
@@ -519,18 +519,19 @@ const CONFIG = {
     email: '',
     hours: ''
   },
-  API_BASE: 'https://algoryth-back.onrender.com/',
+  API_BASE: 'https://algoryth-back.onrender.com',
   WS_URL: '',
   USE_WEBSOCKET: true,
   USE_MOCK,
-  REQUEST_TIMEOUT_MS: 15000,
+  REQUEST_TIMEOUT_MS: 20000,
+  START_TIMEOUT_MS: 60000,
   UPLOAD_TIMEOUT_MS: 60000,
   POLL_INTERVAL_MS: 3500,
   POLL_INTERVAL_HIDDEN_MS: 12000,
   WS_HEARTBEAT_MS: 25000,
   MAX_RECONNECT_DELAY_MS: 30000,
   TYPING_IDLE_MS: 2500,
-  TYPING_REFRESH_MS: 1200,
+  TYPING_REFRESH_MS: 2000,
   MAX_MESSAGE_LENGTH: 2000,
   MAX_FILE_MB: 10,
   MAX_FILES_PER_MESSAGE: 5,
@@ -629,7 +630,7 @@ const Api = {
   token: null,
   async request(method, path, { body, form, query, timeout = CONFIG.REQUEST_TIMEOUT_MS, retries = 0 } = {}) {
     if (CONFIG.USE_MOCK) return Mock.handle(method, path, { body, form, query });
-    const url = new URL((CONFIG.API_BASE || '') + path, location.href);
+    const url = new URL((CONFIG.API_BASE || '').replace(/\/+$/, '') + path, location.href);
     if (query) Object.entries(query).forEach(([k, v]) => v != null && url.searchParams.set(k, v));
     const headers = { 'Accept': 'application/json' };
     if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
@@ -656,7 +657,7 @@ const Api = {
     }
   },
   status:  () => Api.request('GET', EP.status, { retries: 1 }),
-  start:   b => Api.request('POST', EP.start, { body: b }),
+  start:   b => Api.request('POST', EP.start, { body: b, timeout: CONFIG.START_TIMEOUT_MS }),
   list:    (id, after) => Api.request('GET', EP.messages(id), { query: { after: after || 0 }, retries: 1 }),
   send:    (id, b) => Api.request('POST', EP.messages(id), { body: b, retries: 2 }),
   upload:  (id, file) => { const f = new FormData(); f.append('file', file, file.name); return Api.request('POST', EP.attachments(id), { form: f, timeout: CONFIG.UPLOAD_TIMEOUT_MS }); },
@@ -740,7 +741,7 @@ const S = {
   messages: [],
   adminOnline: false, adminTyping: false,
   lastId: null, closed: false,
-  sound: localStorage.getItem('algoryth_sound') !== '0',
+  sound: (() => { try { return localStorage.getItem('algoryth_sound') !== '0'; } catch { return true; } })(),
   pending: [], unseen: 0, lastReadSent: null,
   online: navigator.onLine
 };
@@ -874,9 +875,15 @@ function updateJump() {
 }
 
 /* ------------------------- Message state management ------------------------- */
+const STATUS_RANK = { failed: 0, sending: 0, sent: 1, delivered: 2, read: 3 };
 function upsert(m) {
   const i = S.messages.findIndex(x => (m.id != null && x.id === m.id) || (m.clientId && x.clientId === m.clientId));
-  if (i >= 0) { S.messages[i] = Object.assign({}, S.messages[i], m); delete S.messages[i]._files; return false; }
+  if (i >= 0) {
+    const cur = S.messages[i], prev = cur.status;
+    Object.assign(cur, m);
+    if ((STATUS_RANK[prev] || 0) > (STATUS_RANK[cur.status] || 0)) cur.status = prev;
+    return false;
+  }
   S.messages.push(m); return true;
 }
 function setLast(id) { if (id == null) return; if (S.lastId == null || Number(id) > Number(S.lastId) || isNaN(Number(id))) S.lastId = id; }
@@ -895,10 +902,9 @@ function onServerMessage(m, silent) {
 }
 
 function applyStatus(id, clientId, status) {
-  const order = { sending: 0, sent: 1, delivered: 2, read: 3 };
   const m = S.messages.find(x => (id != null && x.id === id) || (clientId && x.clientId === clientId));
   if (!m) return;
-  if ((order[status] ?? 0) < (order[m.status] ?? 0)) return;
+  if ((STATUS_RANK[status] || 0) < (STATUS_RANK[m.status] || 0)) return;
   m.status = status;
   if (S.closed) return;
   const sel = id != null
@@ -917,24 +923,30 @@ function applyStatus(id, clientId, status) {
 
 /* ------------------------------- Sending ------------------------------- */
 async function deliver(msg) {
+  if (!S.session || S.closed) return;
+  const sid = S.session.id;
   msg.status = 'sending'; render(true);
   try {
-    msg._uploaded = msg._uploaded || [];
+    const uploaded = msg._uploaded || (msg._uploaded = []);
     const files = msg._files || [];
-    for (let i = msg._uploaded.length; i < files.length; i++) {
-      const r = await Api.upload(S.session.id, files[i]);
-      msg._uploaded.push(r.attachment);
+    for (let i = uploaded.length; i < files.length; i++) {
+      const r = await Api.upload(sid, files[i]);
+      uploaded.push(r.attachment);
     }
-    const res = await Api.send(S.session.id, { clientId: msg.clientId, text: msg.text, attachments: msg._uploaded });
-    const sv = res.message || {};
-    Object.assign(msg, sv, { clientId: msg.clientId, status: sv.status || 'sent' });
-    if (msg._uploaded.length) msg.attachments = msg._uploaded;
+    const res = await Api.send(sid, { clientId: msg.clientId, text: msg.text, attachments: files.length ? uploaded : [] });
+    if (!S.session || S.session.id !== sid) return;
+    // Don't advance lastId here: an unseen reply may have a lower id than this message.
+    upsert(Object.assign({}, res.message, { clientId: msg.clientId }));
     delete msg._files; delete msg._uploaded;
-    setLast(msg.id);
   } catch (e) {
+    if (!S.session || S.session.id !== sid) return;
     msg.status = 'failed';
-    if (e.status === 401 || e.status === 404 || e.status === 410) return sessionLost(e.status === 410);
-    toast(e.status === 429 ? 'You\'re sending messages too quickly. Please wait a moment.' : 'Message not sent. Tap Retry.', true);
+    if (e.status === 401 || e.status === 404) return sessionLost();
+    if (e.status === 410) return endLocally();
+    toast(e.status === 429 ? 'You\'re sending messages too quickly. Please wait a moment.'
+      : e.status === 413 ? 'That file is too large.'
+      : e.status === 415 ? 'That file type isn\'t supported, or the file is damaged.'
+      : 'Message not sent. Tap Retry.', true);
   }
   render(true);
 }
@@ -959,8 +971,9 @@ function addFiles(list) {
   const files = Array.from(list || []);
   for (const f of files) {
     if (S.pending.length >= CONFIG.MAX_FILES_PER_MESSAGE) { toast(`You can attach up to ${CONFIG.MAX_FILES_PER_MESSAGE} files per message.`, true); break; }
+    if (!f.size) { toast(`"${f.name}" is empty.`, true); continue; }
     if (f.size > CONFIG.MAX_FILE_MB * 1048576) { toast(`"${f.name}" is larger than ${CONFIG.MAX_FILE_MB} MB.`, true); continue; }
-    if (f.type && !CONFIG.ALLOWED_FILE_TYPES.includes(f.type)) { toast(`"${f.name}" is not a supported file type.`, true); continue; }
+    if (!CONFIG.ALLOWED_FILE_TYPES.includes(f.type)) { toast(`"${f.name}" is not a supported file type.`, true); continue; }
     S.pending.push(f);
   }
   renderPending(); updateSendState();
@@ -985,19 +998,19 @@ function updateSendState() {
   const len = el.input.value.length, near = len > CONFIG.MAX_MESSAGE_LENGTH * 0.85;
   el.count.hidden = !near; el.count.textContent = len + '/' + CONFIG.MAX_MESSAGE_LENGTH; el.count.classList.toggle('warn', len >= CONFIG.MAX_MESSAGE_LENGTH);
 }
-let typingOn = false, typingIdleTimer, typingRefreshTimer;
+let typingOn = false, typingIdleTimer, typingSentAt = 0;
 function startTyping() {
-  if (!S.session) return;
-  const send = () => { Api.typing(S.session.id, true); };
-  if (!typingOn) { typingOn = true; send(); }
+  if (!S.session || S.closed) return;
+  if (!typingOn || Date.now() - typingSentAt >= CONFIG.TYPING_REFRESH_MS) {
+    typingOn = true; typingSentAt = Date.now(); Api.typing(S.session.id, true);
+  }
   clearTimeout(typingIdleTimer);
   typingIdleTimer = setTimeout(stopTyping, CONFIG.TYPING_IDLE_MS);
-  clearInterval(typingRefreshTimer);
-  typingRefreshTimer = setInterval(send, CONFIG.TYPING_REFRESH_MS);
 }
 function stopTyping() {
-  clearTimeout(typingIdleTimer); clearInterval(typingRefreshTimer);
-  if (typingOn && S.session) { typingOn = false; Api.typing(S.session.id, false); }
+  clearTimeout(typingIdleTimer);
+  if (typingOn && S.session && !S.closed) Api.typing(S.session.id, false);
+  typingOn = false;
 }
 
 /* ----------------------- Read receipts & notifications ----------------------- */
@@ -1031,7 +1044,7 @@ const RT = {
     if (this.stopped) return;
     let ws; try { ws = new WebSocket(this.wsUrl()); } catch { this.fallback(); return; }
     this.ws = ws;
-    ws.onopen = () => { this.wsOk = true; this.retry = 0; clearTimeout(this.pollTimer); setConn(true); sync(); clearInterval(this.hb); this.hb = setInterval(() => { try { ws.send('{"type":"ping"}'); } catch {} }, CONFIG.WS_HEARTBEAT_MS); };
+    ws.onopen = () => { this.wsOk = true; this.retry = 0; clearTimeout(this.pollTimer); setConn(true); sync(true); clearInterval(this.hb); this.hb = setInterval(() => { try { ws.send('{"type":"ping"}'); } catch {} }, CONFIG.WS_HEARTBEAT_MS); };
     ws.onmessage = ev => { try { handleEvent(JSON.parse(ev.data)); } catch {} };
     ws.onclose = () => { this.wsOk = false; clearInterval(this.hb); if (this.stopped) return; this.fallback(); };
     ws.onerror = () => { try { ws.close(); } catch {} };
@@ -1051,16 +1064,28 @@ function setConn(ok) {
   if (!S.online) return setBanner('You\'re offline. Messages will send once you reconnect.', 'warn');
   setBanner(ok ? '' : 'Reconnecting…', 'warn');
 }
-async function sync() {
-  if (!S.session) return;
+async function sync(full) {
+  if (!S.session || S.closed) return;
+  const sid = S.session.id;
   try {
-    const r = await Api.list(S.session.id, S.lastId);
+    const r = await Api.list(sid, full ? 0 : S.lastId);
+    if (!S.session || S.session.id !== sid) return;
     setConn(true);
-    (r.messages || []).forEach(m => onServerMessage(m));
+    (r.messages || []).forEach(m => {
+      const known = S.messages.some(x => x.id === m.id);
+      if (known) { upsert(m); applyStatus(m.id, null, m.status); setLast(m.id); }
+      else onServerMessage(m);
+    });
     (r.updates || []).forEach(u => applyStatus(u.id, null, u.status));
-    if (r.admin) { S.adminOnline = !!r.admin.online; S.adminTyping = !!r.admin.typing; renderHead(); render(); }
+    if (r.admin) {
+      const online = !!r.admin.online, isTyping = !!r.admin.typing;
+      const changed = isTyping !== S.adminTyping;
+      S.adminOnline = online; S.adminTyping = isTyping; renderHead();
+      if (changed) render();
+    }
     if (r.closed) endLocally();
   } catch (e) {
+    if (!S.session || S.session.id !== sid) return;
     if (e.status === 401 || e.status === 404) return sessionLost();
     if (e.status === 410) return endLocally();
     setConn(false);
@@ -1087,7 +1112,7 @@ function showIntro() {
   setBanner(S.online ? '' : 'You\'re offline. Please reconnect to start a chat.', 'warn');
 }
 function resetState() {
-  RT.stop(); Api.token = null; S.session = null; S.messages = []; S.lastId = null; S.closed = false; S.adminTyping = false; S.pending = []; S.unseen = 0; S.lastReadSent = null;
+  stopTyping(); RT.stop(); Api.token = null; S.session = null; S.messages = []; S.lastId = null; S.closed = false; S.adminTyping = false; S.pending = []; S.unseen = 0; S.lastReadSent = null;
   renderPending(); el.input.value = ''; autosize(); updateSendState(); store.clear();
 }
 function sessionLost(closed) {
@@ -1096,7 +1121,7 @@ function sessionLost(closed) {
 }
 function endLocally() {
   if (S.closed) return;
-  S.closed = true; RT.stop(); S.adminTyping = false;
+  stopTyping(); S.closed = true; RT.stop(); S.adminTyping = false;
   S.messages.push({ sender: 'system', text: 'This conversation has ended.', createdAt: nowISO() });
   render(true); el.composer.hidden = true; el.quick.hidden = true; el.ended.hidden = false; el.endBtn.hidden = true;
   el.headSub.textContent = 'Conversation ended'; store.clear();
@@ -1140,7 +1165,9 @@ el.form.addEventListener('submit', async e => {
     if (res.admin) { S.adminOnline = !!res.admin.online; }
     await enterSession(sess, res.messages);
   } catch (err) {
-    toast(err.status === 429 ? 'Too many attempts. Please try again shortly.' : 'We couldn\'t start the chat. Please try again.', true);
+    toast(err.status === 429 ? 'Too many attempts. Please try again shortly.'
+      : err.status === 400 ? err.message
+      : 'We couldn\'t start the chat. The server may be waking up, so please try again in a minute.', true);
   } finally { el.startBtn.disabled = false; lbl.textContent = old; }
 });
 ['name', 'email', 'phone', 'topic'].forEach(id => $('#' + id).addEventListener('input', () => setErr(id, '')));
@@ -1183,7 +1210,11 @@ el.endBtn.addEventListener('click', () => endDlg.showModal());
 $('#endCancel').addEventListener('click', () => endDlg.close());
 $('#endConfirm').addEventListener('click', async () => {
   endDlg.close();
-  try { await Api.close(S.session.id); } catch {}
+  if (!S.session || S.closed) return;
+  try { await Api.close(S.session.id); }
+  catch (e) {
+    if (![401, 404, 410].includes(e.status)) return toast('Couldn\'t end the chat. Please try again.', true);
+  }
   endLocally();
 });
 $('#newChatBtn').addEventListener('click', () => { resetState(); showIntro(); $('#name').focus(); });
@@ -1227,8 +1258,9 @@ async function boot() {
     } catch (e) {
       if (e.status === 401 || e.status === 404 || e.status === 410) { resetState(); showIntro(); }
       else {
-        resetState(); showIntro();
-        setBanner('We couldn\'t reach the server. Please check your connection and try again.', 'warn');
+        // Keep the saved conversation; the transport retries until the server answers.
+        await enterSession(saved, []);
+        setConn(false);
       }
     }
   } else showIntro();
